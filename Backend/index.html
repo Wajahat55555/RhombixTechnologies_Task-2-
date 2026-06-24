@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rhombix Social Network Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 antialiased">
+
+    <nav class="bg-blue-600 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide">Rhombix Connect</h1>
+            <div class="flex items-center space-x-6">
+                <div class="relative cursor-pointer">
+                    <span class="text-lg">🔔</span>
+                    <span id="notif-badge" class="absolute -top-1 -right-2 bg-red-500 text-white text-xs w-4 h-4 flex items-center justify-center rounded-full font-bold hidden">0</span>
+                </div>
+                <span class="text-sm font-medium bg-blue-700 px-3 py-1 rounded-full">🌐 Server Status: Live</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-4 gap-6">
+        
+        <div class="space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200 text-center">
+                <div class="w-20 h-20 bg-blue-100 rounded-full mx-auto flex items-center justify-center text-3xl font-bold text-blue-600 shadow-inner">
+                    SE
+                </div>
+                <h3 class="mt-3 text-lg font-bold">Wajahat Ali Kazmi</h3>
+                <p class="text-xs text-gray-500 font-medium">Software Engineering Intern</p>
+                <div class="mt-4 pt-3 border-t border-gray-100 text-left text-sm space-y-2">
+                    <p class="text-gray-600">📍 Location: Pakistan</p>
+                    <p class="text-gray-600">💼 Company: Rhombix Technologies</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+                <h4 class="font-bold text-gray-700 text-sm uppercase tracking-wider border-b pb-2 mb-3">🔒 Privacy Settings</h4>
+                <div class="space-y-3 text-sm">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-gray-600">Public Profile</span>
+                        <input type="checkbox" checked class="w-4 h-4 text-blue-600 rounded">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-gray-600">Show Comments</span>
+                        <input type="checkbox" checked class="w-4 h-4 text-blue-600 rounded">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="md:col-span-2 space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+                <div class="flex space-x-3">
+                    <div class="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">W</div>
+                    <textarea id="postContent" class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none h-20" placeholder="What's on your mind, Wajahat?"></textarea>
+                </div>
+                <div class="mt-3">
+                    <input type="text" id="postImage" class="w-full border border-gray-200 rounded-lg p-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="🔗 Optional Image URL (Multimedia Link)...">
+                </div>
+                <div class="mt-4 flex justify-between items-center border-t pt-3">
+                    <span class="text-gray-400 text-xs flex items-center space-x-1">
+                        <span>🖼️</span> <span>Image sharing enabled</span>
+                    </span>
+                    <button onclick="createPost()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-5 py-2 rounded-lg transition shadow-sm">
+                        Share Post
+                    </button>
+                </div>
+            </div>
+
+            <div id="feed" class="space-y-4"></div>
+        </div>
+
+        <div class="space-y-6">
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+                <h4 class="font-bold text-gray-700 text-sm uppercase tracking-wider border-b pb-2 mb-3">👥 Friend Requests</h4>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-medium">Ali Ahmed</span>
+                        <div class="flex space-x-1">
+                            <button onclick="triggerNotification('Accepted Ali\'s request')" class="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700">Accept</button>
+                            <button class="bg-gray-200 text-gray-600 px-2 py-1 rounded text-xs hover:bg-gray-300">Ignore</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+                <h4 class="font-bold text-gray-700 text-sm uppercase tracking-wider border-b pb-2 mb-3">🔔 Live Notifications</h4>
+                <div id="notification-box" class="space-y-2 text-xs text-gray-600 max-h-48 overflow-y-auto">
+                    <p class="italic text-gray-400">System setup complete.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+<script>
+    const socket = io('http://localhost:5000');
+    const feed = document.getElementById('feed');
+    const notifBox = document.getElementById('notification-box');
+    const notifBadge = document.getElementById('notif-badge');
+    let notifCount = 0;
+
+    function triggerNotification(message) {
+        notifCount++;
+        notifBadge.innerText = notifCount;
+        notifBadge.classList.remove('hidden');
+        
+        const row = document.createElement('p');
+        row.className = 'bg-blue-50 p-2 rounded border-l-2 border-blue-500 animate-pulse';
+        row.innerText = `⚡ ${message}`;
+        notifBox.prepend(row);
+    }
+
+    async class Loader {
+        static async posts() {
+            const res = await fetch('http://localhost:5000/api/posts');
+            const posts = await res.json();
+            feed.innerHTML = '';
+            posts.forEach(renderPost);
+        }
+    }
+
+    function renderPost(post) {
+        if (document.getElementById(`post-${post.id}`)) return;
+
+        const postElement = document.createElement('div');
+        postElement.className = 'bg-white rounded-xl shadow-sm p-5 border border-gray-200 transition duration-300 hover:shadow-md';
+        postElement.id = `post-${post.id}`;
+        
+        let commentsHtml = '';
+        if(post.comments) {
+            post.comments.forEach(c => {
+                commentsHtml += `<div class="bg-gray-50 text-xs p-2.5 rounded-lg border border-gray-100 text-gray-700">${c.text}</div>`;
+            });
+        }
+
+        let mediaHtml = '';
+        if(post.imageUrl) {
+            mediaHtml = `<img src="${post.imageUrl}" class="mt-3 rounded-lg w-full max-h-64 object-cover border" onerror="this.style.display='none'">`;
+        }
+
+        postElement.innerHTML = `
+            <div class="flex items-center space-x-3 mb-3">
+                <div class="w-9 h-9 bg-gray-200 rounded-full flex items-center justify-center font-bold text-gray-600 text-sm">U</div>
+                <div>
+                    <p class="text-sm font-bold">User Studio Profile</p>
+                    <p class="text-[10px] text-gray-400">Just now • Real-time</p>
+                </div>
+            </div>
+            <p class="text-sm text-gray-700 leading-relaxed">${post.content}</p>
+            ${mediaHtml}
+            
+            <div class="flex items-center space-x-4 my-3 pt-2 border-t border-b border-gray-50 pb-2 text-xs">
+                <button onclick="likePost(${post.id})" class="flex items-center space-x-1 text-gray-500 hover:text-blue-600 font-semibold transition">
+                    <span>👍</span> <span>Like (<span id="likes-${post.id}">${post.likes}</span>)</span>
+                </button>
+            </div>
+            
+            <div class="space-y-2" id="comments-${post.id}">${commentsHtml}</div>
+            
+            <div class="mt-3 flex space-x-2">
+                <input type="text" id="comment-input-${post.id}" class="w-full border border-gray-200 rounded-lg p-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" placeholder="Write a comment..." />
+                <button onclick="addComment(${post.id})" class="bg-gray-100 text-gray-700 font-bold text-xs px-3 py-2 rounded-lg hover:bg-blue-600 hover:text-white transition">Reply</button>
+            </div>
+        `;
+        feed.prepend(postElement);
+    }
+
+    async function createPost() {
+        const contentInput = document.getElementById('postContent');
+        const imgInput = document.getElementById('postImage');
+        const content = contentInput.value.trim();
+        const imageUrl = imgInput.value.trim();
+        if (!content) return;
+
+        await fetch('http://localhost:5000/api/posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content, imageUrl })
+        });
+        contentInput.value = '';
+        imgInput.value = '';
+    }
+
+    async function likePost(id) {
+        await fetch(`http://localhost:5000/api/posts/${id}/like`, { method: 'POST' });
+    }
+
+    async function addComment(id) {
+        const input = document.getElementById(`comment-input-${id}`);
+        const text = input.value.trim();
+        if (!text) return;
+        await fetch(`http://localhost:5000/api/posts/${id}/comment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+        });
+        input.value = '';
+    }
+
+    socket.on('newPost', (post) => {
+        renderPost(post);
+        triggerNotification('A user published a new post.');
+    });
+    
+    socket.on('updateLikes', (data) => {
+        const likeSpan = document.getElementById(`likes-${data.id}`);
+        if (likeSpan) likeSpan.innerText = data.likes;
+        triggerNotification('A post received a new like.');
+    });
+
+    socket.on('newComment', (comment) => {
+        const commentList = document.getElementById(`comments-${comment.postId}`);
+        if (commentList) {
+            const item = document.createElement('div');
+            item.className = 'bg-gray-50 text-xs p-2.5 rounded-lg border border-gray-100 text-gray-700';
+            item.innerText = comment.text;
+            commentList.appendChild(item);
+        }
+        triggerNotification('A user commented on a post.');
+    });
+
+    Loader.posts();
+</script>
+</body>
+</html>
